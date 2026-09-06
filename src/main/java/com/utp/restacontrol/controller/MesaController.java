@@ -20,14 +20,13 @@ import com.utp.restacontrol.service.MesaService;
 
 @RestController
 @RequestMapping("/api/mesas")
-
 public class MesaController {
+
     @Autowired
     private MesaService mesaService;
 
     @GetMapping
     public List<MesaResponse> listarMesas() {
-
         return mesaService.listarMesas();
     }
 
@@ -37,13 +36,14 @@ public class MesaController {
 
         return mesaService.buscarMesaPorId(id);
     }
-    
+
     @GetMapping("/codigo/{codigo}")
     public MesaResponse buscarMesaPorCodigo(
             @PathVariable String codigo) {
 
         return mesaService.buscarPorCodigo(codigo);
     }
+
     @PostMapping
     public ResponseEntity<MesaResponse> registrarMesa(
             @RequestBody MesaRequest request) {
@@ -61,8 +61,6 @@ public class MesaController {
             @PathVariable UUID id,
             @RequestBody MesaRequest request) {
 
-        return mesaService
-                .actualizarMesa(id, request);
+        return mesaService.actualizarMesa(id, request);
     }
-
 }

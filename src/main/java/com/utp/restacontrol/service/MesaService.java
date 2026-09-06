@@ -1,5 +1,6 @@
 package com.utp.restacontrol.service;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -10,7 +11,9 @@ import com.utp.restacontrol.dto.MesaRequest;
 import com.utp.restacontrol.dto.MesaResponse;
 import com.utp.restacontrol.exception.RecursoNoEncontradoException;
 
+@Service
 public class MesaService {
+
     private final List<MesaResponse> mesas = new ArrayList<>();
 
     public MesaService() {
@@ -19,9 +22,12 @@ public class MesaService {
             new MesaResponse(
                 UUID.randomUUID(),
                 "M001",
-                "Mesa 01",
-                1,
-                true
+                4,
+                "Primer piso",
+                true,
+                "DISPONIBLE",
+                LocalDate.now(),
+                LocalDate.now()
             )
         );
 
@@ -29,14 +35,17 @@ public class MesaService {
             new MesaResponse(
                 UUID.randomUUID(),
                 "M002",
-                "Mesa 02",
-                2,
-                true
+                6,
+                "Segundo piso",
+                true,
+                "DISPONIBLE",
+                LocalDate.now(),
+                LocalDate.now()
             )
         );
     }
 
-    public List<MesaResponse> listarMesa() {
+    public List<MesaResponse> listarMesas() {
         return mesas;
     }
 
@@ -51,13 +60,19 @@ public class MesaService {
                     )
                 );
     }
+
     public MesaResponse buscarPorCodigo(String codigo) {
+
         return mesas.stream()
-                .filter(mesa -> mesa.codigo().equalsIgnoreCase(codigo))
+                .filter(mesa ->
+                    mesa.codigo().equalsIgnoreCase(codigo)
+                )
                 .findFirst()
-                .orElseThrow(() -> new RecursoNoEncontradoException(
+                .orElseThrow(() ->
+                    new RecursoNoEncontradoException(
                         "Mesa no encontrada con código: " + codigo
-                ));
+                    )
+                );
     }
 
     public MesaResponse registrarMesa(
@@ -67,28 +82,31 @@ public class MesaService {
                 new MesaResponse(
                     UUID.randomUUID(),
                     request.codigo(),
-                    request.nombre(),
-                    request.precio(),
-                    request.disponible(),
-                    request.activo()
+                    request.capacidad(),
+                    request.ubicacion(),
+                    request.activa(),
+                    request.estado(),
+                    request.fecha_creacion(),
+                    request.fecha_actualizacion()
                 );
 
-        categorias.add(categoria);
+        mesas.add(mesa);
 
-        return categoria;
+        return mesa;
     }
 
-    public CategoriaResponse actualizarCategoria(
+    public MesaResponse actualizarMesa(
             UUID id,
-            CategoriaRequest request) {
+            MesaRequest request) {
 
-        CategoriaResponse actual =
-                buscarCategoriaPorId(id);
+        MesaResponse actual =
+                buscarMesaPorId(id);
 
-        int posicion = categorias.indexOf(actual);
+        int posicion =
+                mesas.indexOf(actual);
 
-        CategoriaResponse actualizada =
-                new CategoriaResponse(
+        MesaResponse actualizada =
+                new MesaResponse(
                     id,
                     request.codigo(),
                     request.capacidad(),
@@ -99,9 +117,11 @@ public class MesaService {
                     request.fecha_actualizacion()
                 );
 
-        categorias.set(posicion, actualizada);
+        mesas.set(
+            posicion,
+            actualizada
+        );
 
         return actualizada;
     }
-
 }
