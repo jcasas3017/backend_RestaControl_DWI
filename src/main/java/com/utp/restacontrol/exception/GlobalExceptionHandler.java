@@ -1,26 +1,100 @@
 package com.utp.restacontrol.exception;
 
-import java.util.HashMap;
+import java.time.OffsetDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * Manejador global de excepciones para la API REST.
+ *
+ * <p>Centraliza el tratamiento de errores y devuelve siempre un cuerpo JSON
+ * con la misma estructura, de modo que los clientes puedan procesarlo de forma
+ * uniforme:</p>
+ *
+ * <pre>
+ * {
+ *   "timestamp": "2026-09-06T12:30:00-05:00",
+ *   "status": 404,
+ *   "error": "Not Found",
+ *   "mensaje": "Categoría no encontrada",
+ *   "ruta": "/api/categorias/123"
+ * }
+ * </pre>
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    /** Recurso inexistente -> 404 Not Found. */
     @ExceptionHandler(RecursoNoEncontradoException.class)
-    public ResponseEntity<Map<String, String>> manejarRecursoNoEncontrado(
-            RecursoNoEncontradoException ex) {
+    public ResponseEntity<Map<String, Object>> manejarRecursoNoEncontrado(
+            RecursoNoEncontradoException ex,
+            HttpServletRequest peticion) {
 
-        Map<String, String> respuesta = new HashMap<>();
+        return construirRespuesta(HttpStatus.NOT_FOUND, ex.getMessage(), peticion);
+    }
 
-        respuesta.put("mensaje", ex.getMessage());
+    /** Datos de entrada invalidos -> 400 Bad Request. */
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, Object>> manejarArgumentoInvalido(
+            IllegalArgumentException ex,
+            HttpServletRequest peticion) {
 
-        return ResponseEntity
-                .status(HttpStatus.NOT_FOUND)
-                .body(respuesta);
+        return construirRespuesta(HttpStatus.BAD_REQUEST, ex.getMessage(), peticion);
+    }
+
+    /** Cuerpo JSON ausente o mal formado -> 400 Bad Request. */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> manejarJsonIlegible(
+            HttpMessageNotReadableException ex,
+            HttpServletRequest peticion) {
+
+        return construirRespuesta(
+                HttpStatus.BAD_REQUEST,
+                "El cuerpo de la peticion es invalido o esta mal formado",
+                peticion);
+    }
+
+    /** Cualquier otro error no controlado -> 500 Internal Server Error. */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Map<String, Object>> manejarErrorInterno(
+            Exception ex,
+            HttpServletRequest peticion) {
+
+        return construirRespuesta(
+                HttpStatus.INTERNAL_SERVER_ERROR,
+                "Ocurrio un error inesperado en el servidor",
+                peticion);
+    }
+
+    /**
+     * Arma el cuerpo de la respuesta de error con una estructura homogenea.
+     *
+     * @param estado   codigo HTTP a devolver
+     * @param mensaje  descripcion legible del error
+     * @param peticion peticion HTTP en curso, para obtener la ruta
+     * @return respuesta con el estado indicado y el cuerpo JSON del error
+     */
+    private ResponseEntity<Map<String, Object>> construirRespuesta(
+            HttpStatus estado,
+            String mensaje,
+            HttpServletRequest peticion) {
+
+        Map<String, Object> cuerpo = new LinkedHashMap<>();
+
+        cuerpo.put("timestamp", OffsetDateTime.now().toString());
+        cuerpo.put("status", estado.value());
+        cuerpo.put("error", estado.getReasonPhrase());
+        cuerpo.put("mensaje", mensaje);
+        cuerpo.put("ruta", peticion.getRequestURI());
+
+        return ResponseEntity.status(estado).body(cuerpo);
     }
 }
