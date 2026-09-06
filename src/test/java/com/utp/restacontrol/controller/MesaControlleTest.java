@@ -1,5 +1,21 @@
 package com.utp.restacontrol.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.net.URI;
+
+import org.junit.jupiter.api.Test;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 public class MesaControlleTest {
@@ -8,7 +24,7 @@ public class MesaControlleTest {
     MockMvc mockMvc;
 
     @Test
-    public void testListarMesas() throws Exception{
+    public void testListarMesas() throws Exception {
 
         System.out.println("Ejecutando test listar mesas");
 
@@ -27,7 +43,6 @@ public class MesaControlleTest {
         );
     }
 
-
     @Test
     public void testListarMesasContenidoNoVacio() throws Exception {
 
@@ -40,9 +55,9 @@ public class MesaControlleTest {
 
         MvcResult result = mockMvc.perform(req).andReturn();
 
-        String contenido = result.getResponse().getContentAsString();
+        String contenido =
+                result.getResponse().getContentAsString();
 
-        // Verifica que la respuesta tenga contenido
         assertEquals(false, contenido.isEmpty());
     }
 
@@ -58,11 +73,9 @@ public class MesaControlleTest {
 
         MvcResult result = mockMvc.perform(req).andReturn();
 
-        String contentType = result.getResponse().getContentType();
+        String contentType =
+                result.getResponse().getContentType();
 
-        // Verifica que la respuesta sea JSON
         assertEquals("application/json", contentType);
     }
-
-
 }
