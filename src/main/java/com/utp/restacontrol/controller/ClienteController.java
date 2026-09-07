@@ -34,14 +34,14 @@ public class ClienteController {
 
     @GetMapping("/{id}")
     public ClienteResponse buscarClientePorId(
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
 
         return clienteService.buscarClientePorId(id);
     }
 
     @GetMapping("/codigo/{codigo}")
     public ClienteResponse buscarClientePorCodigo(
-            @PathVariable String codigo) {
+            @PathVariable("codigo") String codigo) {
 
         return clienteService.buscarPorCodigo(codigo);
     }
@@ -60,7 +60,7 @@ public class ClienteController {
 
     @PutMapping("/{id}")
     public ClienteResponse actualizarCliente(
-            @PathVariable UUID id,
+            @PathVariable("id") UUID id,
             @RequestBody ClienteRequest request) {
 
         return clienteService.actualizarCliente(id, request);
@@ -68,11 +68,10 @@ public class ClienteController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminarCliente(
-            @PathVariable UUID id) {
+            @PathVariable("id") UUID id) {
 
         clienteService.eliminarCliente(id);
 
         return ResponseEntity.noContent().build();
     }
 }
-
