@@ -15,6 +15,39 @@ public class UsuarioService {
 
     private final List<UsuarioResponse> usuarios = new ArrayList<>();
 
+
+    public UsuarioService() {
+
+        usuarios.add(
+                new UsuarioResponse(
+                        UUID.randomUUID(),
+                        "USR001",
+                        "Juan",
+                        "Perez Garcia",
+                        "jperez",
+                        "123456",
+                        "ADMIN",
+                        true,
+                        LocalDate.now(),
+                        LocalDate.now()
+                )
+        );
+
+        usuarios.add(
+                new UsuarioResponse(
+                        UUID.randomUUID(),
+                        "USR002",
+                        "Maria",
+                        "Lopez Torres",
+                        "mlopez",
+                        "123456",
+                        "MESERO",
+                        true,
+                        LocalDate.now(),
+                        LocalDate.now()
+                )
+        );
+    }
     public List<UsuarioResponse> listarUsuarios() {
         return usuarios;
     }
