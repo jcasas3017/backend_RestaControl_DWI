@@ -19,6 +19,8 @@ import com.utp.restacontrol.dto.PlatoRequest;
 import com.utp.restacontrol.dto.PlatoResponse;
 import com.utp.restacontrol.service.PlatoService;
 
+import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 @RequestMapping("/api/platos")
 public class PlatoController {
@@ -45,6 +47,7 @@ public class PlatoController {
         return platoService.buscarPorCodigo(codigo);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     public ResponseEntity<PlatoResponse> registrarPlato(
             @RequestBody PlatoRequest request) {

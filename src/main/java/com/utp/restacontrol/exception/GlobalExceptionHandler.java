@@ -12,23 +12,11 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-/**
- * Manejador global de excepciones para la API REST.
- *
- * <p>Centraliza el tratamiento de errores y devuelve siempre un cuerpo JSON
- * con la misma estructura, de modo que los clientes puedan procesarlo de forma
- * uniforme:</p>
- *
- * <pre>
- * {
- *   "timestamp": "2026-09-06T12:30:00-05:00",
- *   "status": 404,
- *   "error": "Not Found",
- *   "mensaje": "Categoría no encontrada",
- *   "ruta": "/api/categorias/123"
- * }
- * </pre>
- */
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.http.HttpStatus;
+
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -72,6 +60,18 @@ public class GlobalExceptionHandler {
                 HttpStatus.INTERNAL_SERVER_ERROR,
                 "Ocurrio un error inesperado en el servidor",
                 peticion);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> manejarAccesoDenegado(
+            AccessDeniedException ex,
+            HttpServletRequest peticion) {
+
+        return construirRespuesta(
+                HttpStatus.FORBIDDEN,
+                "No tiene permisos para realizar esta operación",
+                peticion
+        );
     }
 
     /**

@@ -14,9 +14,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.security.test.context.support.WithMockUser;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@WithMockUser(username = "jcasas", roles = {"ADMIN"})
 public class PlatoControllerTest {
 
     @Autowired
@@ -369,6 +372,29 @@ public class PlatoControllerTest {
                 result.getResponse().getStatus()
         );
     }
+
+    @Test
+        @WithMockUser(username = "torres", roles = {"USER"})
+        public void testRegistrarPlatoSinPermisos() throws Exception {
+
+        String json = """
+                {
+                "codigo": "PLA005",
+                "nombre": "Causa Limeña",
+                "precio": 18.50,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.post("/api/platos")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json)
+        )
+        .andExpect(status().isForbidden());
+        }
+ 
 
 
 }
