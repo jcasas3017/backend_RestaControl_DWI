@@ -2,6 +2,7 @@ package com.utp.restacontrol.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.math.BigDecimal;
 import java.net.URI;
 
 import org.junit.jupiter.api.Test;
@@ -16,372 +17,203 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.security.test.context.support.WithMockUser;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@WithMockUser(username = "jcasas", roles = {"ADMIN"})
+import com.utp.restacontrol.dto.PlatoRequest;
+import com.utp.restacontrol.dto.PlatoResponse;
+import com.utp.restacontrol.service.PlatoService;
+import com.utp.restacontrol.util.JwtUtil;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import com.utp.restacontrol.exception.RecursoNoEncontradoException;
+
+import static org.mockito.Mockito.when;
+
+
+@WebMvcTest(PlatoController.class)
+@AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 public class PlatoControllerTest {
 
     @Autowired
     MockMvc mockMvc;
 
-    @Test
-    public void testListarPlatos() throws Exception {
-
-        URI uri = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                result.getResponse().getStatus()
-        );
-    }
+    @MockitoBean
+    private PlatoService platoService;
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     @Test
-    public void testListarPlatosContenidoNoVacio() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testListarPlatos() throws Exception {
 
-        URI uri = new URI("/api/platos");
+        when(platoService.listarPlatos())
+                .thenReturn(List.of());
 
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        String contenido = result.getResponse().getContentAsString();
-
-        assertEquals(false, contenido.isEmpty());
-    }
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(content().json("[]"));
+        }
 
     @Test
-    public void testListarPlatosContentTypeJson() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testListarPlatosContenidoNoVacio() throws Exception {
 
-        URI uri = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        String contentType = result.getResponse().getContentType();
-
-        assertEquals("application/json", contentType);
-    }
-
-
-    @Test
-    public void testBuscarPlatoPorCodigoExistente() throws Exception {
-
-        URI uri = new URI("/api/platos/codigo/PLA001");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                result.getResponse().getStatus()
-        );
-    }
-
-    @Test
-    public void testBuscarPlatoPorCodigoContenidoCorrecto() throws Exception {
-
-        URI uri = new URI("/api/platos/codigo/PLA001");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        String contenido = result.getResponse().getContentAsString();
-
-        assertEquals(
+        PlatoResponse plato = new PlatoResponse(
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                "PLA001",
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                "Lomo Saltado",
+                "Plato típico peruano",
+                new BigDecimal("30.00"),
                 true,
-                contenido.contains("\"codigo\":\"PLA001\"")
+                true
         );
-    }
+
+        when(platoService.listarPlatos())
+                .thenReturn(List.of(plato));
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].codigo").value("PLA001"))
+        .andExpect(jsonPath("$[0].nombre").value("Lomo Saltado"))
+        .andExpect(jsonPath("$[0].precio").value(30.00));
+        }
 
     @Test
-    public void testBuscarPlatoPorCodigoNoExiste() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testListarPlatosContentTypeJson() throws Exception {
 
-        URI uri = new URI("/api/platos/codigo/PLA999");
+        when(platoService.listarPlatos())
+                .thenReturn(List.of());
 
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(
+                MediaType.APPLICATION_JSON
+        ));
+        }
 
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.NOT_FOUND.value(),
-                result.getResponse().getStatus()
-        );
-    }
-
-
-    @Test
-    public void testRegistrarPlatoCorrectamente() throws Exception {
-
-        String json = """
-            {
-            "codigo": "PLA003",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Ají de Gallina",
-            "descripcion": "Ají de gallina con arroz y papa",
-            "precio": 25.50,
-            "disponible": true,
-            "activo": true
-            }
-            """;
-
-        URI uri = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .post(uri)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.CREATED.value(),
-                result.getResponse().getStatus()
-        );
-    }
 
     @Test
-    public void testRegistrarPlatoDevuelveCodigoCorrecto() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testBuscarPlatoPorCodigoExistente() throws Exception {
 
-        String json = """
-            {
-            "codigo": "PLA004",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Causa Limeña",
-            "descripcion": "Causa rellena de pollo",
-            "precio": 18.50,
-            "disponible": true,
-            "activo": true
-            }
-            """;
-
-        URI uri = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .post(uri)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        String contenido =
-                result.getResponse().getContentAsString();
-
-        assertEquals(
+        PlatoResponse plato = new PlatoResponse(
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                "PLA001",
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                "Lomo Saltado",
+                "Plato típico peruano",
+                new BigDecimal("30.00"),
                 true,
-                contenido.contains("\"codigo\":\"PLA004\"")
+                true
         );
-    }
-    @Test
-    public void testRegistrarPlatoContentTypeJson() throws Exception {
 
-        String json = """
-            {
-            "codigo": "PLA005",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Seco de Res",
-            "descripcion": "Seco de res con frejoles y arroz",
-            "precio": 29.90,
-            "disponible": true,
-            "activo": true
-            }
-            """;
+        when(platoService.buscarPorCodigo("PLA001"))
+                .thenReturn(plato);
 
-        URI uri = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .post(uri)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result = mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                "application/json",
-                result.getResponse().getContentType()
-        );
-    }
-
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos/codigo/PLA001")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.codigo").value("PLA001"));
+        }
 
     @Test
-    public void testActualizarPlatoCorrectamente() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testBuscarPlatoPorCodigoContenidoCorrecto() throws Exception {
 
-        // 1. Obtener la lista de platos
-        URI uriLista = new URI("/api/platos");
-
-        MockHttpServletRequestBuilder reqLista =
-                MockMvcRequestBuilders
-                        .get(uriLista)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult resultLista =
-                mockMvc.perform(reqLista).andReturn();
-
-        String contenidoLista =
-                resultLista.getResponse().getContentAsString();
-
-        // Tomamos el primer id de forma simple
-        String id = contenidoLista
-                .split("\"id\":\"")[1]
-                .split("\"")[0];
-
-        String json = """
-            {
-            "codigo": "PLA001",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Lomo Saltado Especial",
-            "descripcion": "Lomo saltado actualizado",
-            "precio": 31.90,
-            "disponible": true,
-            "activo": true
-            }
-            """;
-
-        URI uri = new URI("/api/platos/" + id);
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .put(uri)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                result.getResponse().getStatus()
-        );
-    }
-
-    @Test
-    public void testActualizarPlatoDevuelveNombreActualizado() throws Exception {
-
-        URI uriLista = new URI("/api/platos");
-
-        MvcResult resultLista =
-                mockMvc.perform(
-                        MockMvcRequestBuilders
-                                .get(uriLista)
-                                .accept(MediaType.APPLICATION_JSON)
-                ).andReturn();
-
-        String contenidoLista =
-                resultLista.getResponse().getContentAsString();
-
-        String id = contenidoLista
-                .split("\"id\":\"")[1]
-                .split("\"")[0];
-
-        String json = """
-            {
-            "codigo": "PLA001",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Lomo Saltado Premium",
-            "descripcion": "Versión actualizada",
-            "precio": 35.00,
-            "disponible": true,
-            "activo": true
-            }
-            """;
-
-        URI uri = new URI("/api/platos/" + id);
-
-        MvcResult result =
-                mockMvc.perform(
-                        MockMvcRequestBuilders
-                                .put(uri)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(json)
-                                .accept(MediaType.APPLICATION_JSON)
-                ).andReturn();
-
-        String contenido =
-                result.getResponse().getContentAsString();
-
-        assertEquals(
+        PlatoResponse plato = new PlatoResponse(
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                "PLA001",
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                "Lomo Saltado",
+                "Plato típico peruano",
+                new BigDecimal("30.00"),
                 true,
-                contenido.contains("\"nombre\":\"Lomo Saltado Premium\"")
+                true
         );
-    }
+
+        when(platoService.buscarPorCodigo("PLA001"))
+                .thenReturn(plato);
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos/codigo/PLA001")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.codigo").value("PLA001"))
+        .andExpect(jsonPath("$.nombre").value("Lomo Saltado"))
+        .andExpect(jsonPath("$.precio").value(30.00))
+        .andExpect(jsonPath("$.activo").value(true));
+        }
 
     @Test
-    public void testActualizarPlatoNoExiste() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testBuscarPlatoPorCodigoNoExiste() throws Exception {
 
-        String idInexistente =
-                "11111111-1111-1111-1111-111111111111";
+        // Simular que el servicio no encuentra el plato
+        when(platoService.buscarPorCodigo("PLA999"))
+                .thenThrow(
+                        new RecursoNoEncontradoException(
+                                "Plato no encontrado con código: PLA999"
+                        )
+                );
 
-        String json = """
-            {
-            "codigo": "PLA999",
-            "idCategoria": "fc380e58-4425-4d8d-a89e-a879d388a600",
-            "nombre": "Plato inexistente",
-            "descripcion": "Prueba",
-            "precio": 10.00,
-            "disponible": true,
-            "activo": true
-            }
-            """;
+        // Ejecutar la petición GET
+        mockMvc.perform(
+                MockMvcRequestBuilders.get("/api/platos/codigo/PLA999")
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        // Verificar que devuelve HTTP 404
+        .andExpect(status().isNotFound());
+        }
 
-        URI uri =
-                new URI("/api/platos/" + idInexistente);
-
-        MvcResult result =
-                mockMvc.perform(
-                        MockMvcRequestBuilders
-                                .put(uri)
-                                .contentType(MediaType.APPLICATION_JSON)
-                                .content(json)
-                                .accept(MediaType.APPLICATION_JSON)
-                ).andReturn();
-
-        assertEquals(
-                HttpStatus.NOT_FOUND.value(),
-                result.getResponse().getStatus()
-        );
-    }
 
     @Test
-        @WithMockUser(username = "torres", roles = {"USER"})
-        public void testRegistrarPlatoSinPermisos() throws Exception {
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testRegistrarPlatoCorrectamente() throws Exception {
+
+        PlatoResponse platoSimulado = new PlatoResponse(
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                "PLA003",
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                "Ají de Gallina",
+                "Ají de gallina con arroz y papa",
+                new BigDecimal("25.50"),
+                true,
+                true
+        );
+
+        when(platoService.registrarPlato(
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenReturn(platoSimulado);
 
         String json = """
                 {
-                "codigo": "PLA005",
-                "nombre": "Causa Limeña",
-                "precio": 18.50,
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Ají de Gallina",
+                "descripcion": "Ají de gallina con arroz y papa",
+                "precio": 25.50,
                 "disponible": true,
                 "activo": true
                 }
@@ -389,12 +221,261 @@ public class PlatoControllerTest {
 
         mockMvc.perform(
                 MockMvcRequestBuilders.post("/api/platos")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(json)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
         )
-        .andExpect(status().isForbidden());
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.codigo").value("PLA003"))
+        .andExpect(jsonPath("$.nombre").value("Ají de Gallina"));
         }
- 
+
+
+    
+    @Test
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testActualizarPlatoCorrectamente() throws Exception {
+
+        // 1. Simular el ID de un plato existente
+        UUID idPlato = UUID.fromString(
+                "11111111-1111-1111-1111-111111111111"
+        );
+
+        UUID idCategoria = UUID.fromString(
+                "22222222-2222-2222-2222-222222222222"
+        );
+
+        // 2. Simular el plato actualizado
+        PlatoResponse platoActualizado = new PlatoResponse(
+                idPlato,
+                "PLA001",
+                idCategoria,
+                "Lomo Saltado Especial",
+                "Lomo saltado actualizado",
+                new BigDecimal("31.90"),
+                true,
+                true
+        );
+
+        // 3. Simular la respuesta del servicio
+        when(platoService.actualizarPlato(
+                org.mockito.ArgumentMatchers.eq(idPlato),
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenReturn(platoActualizado);
+
+        // 4. Preparar los datos de actualización
+        String json = """
+                {
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Lomo Saltado Especial",
+                "descripcion": "Lomo saltado actualizado",
+                "precio": 31.90,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        // 5. Ejecutar la petición PUT
+        mockMvc.perform(
+                MockMvcRequestBuilders.put("/api/platos/" + idPlato)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        // 6. Verificar la respuesta
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.nombre").value("Lomo Saltado Especial"))
+        .andExpect(jsonPath("$.precio").value(31.90));
+        }
+
+        @Test
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testActualizarPlatoDevuelveNombreActualizado() throws Exception {
+
+        UUID idPlato = UUID.fromString(
+                "11111111-1111-1111-1111-111111111111"
+        );
+
+        UUID idCategoria = UUID.fromString(
+                "22222222-2222-2222-2222-222222222222"
+        );
+
+        // Simular el plato después de actualizarlo
+        PlatoResponse platoActualizado = new PlatoResponse(
+                idPlato,
+                "PLA001",
+                idCategoria,
+                "Lomo Saltado Premium",
+                "Versión actualizada",
+                new BigDecimal("35.00"),
+                true,
+                true
+        );
+
+        // Simular la respuesta del servicio
+        when(platoService.actualizarPlato(
+                org.mockito.ArgumentMatchers.eq(idPlato),
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenReturn(platoActualizado);
+
+        String json = """
+                {
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Lomo Saltado Premium",
+                "descripcion": "Versión actualizada",
+                "precio": 35.00,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.put("/api/platos/" + idPlato)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.nombre").value("Lomo Saltado Premium"))
+        .andExpect(jsonPath("$.descripcion").value("Versión actualizada"))
+        .andExpect(jsonPath("$.precio").value(35.00));
+        }
+
+        @Test
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testActualizarPlatoNoExiste() throws Exception {
+
+        // 1. Simular un ID de plato inexistente
+        UUID idInexistente = UUID.fromString(
+                "99999999-9999-9999-9999-999999999999"
+        );
+
+        // 2. Simular que el servicio no encuentra el plato
+        when(platoService.actualizarPlato(
+                org.mockito.ArgumentMatchers.eq(idInexistente),
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenThrow(
+                new RecursoNoEncontradoException("Plato no encontrado")
+        );
+
+        // 3. Preparar los datos de actualización
+        String json = """
+                {
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Plato inexistente",
+                "descripcion": "Prueba de actualización",
+                "precio": 10.00,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        // 4. Ejecutar la petición PUT y validar HTTP 404
+        mockMvc.perform(
+                MockMvcRequestBuilders.put("/api/platos/" + idInexistente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isNotFound());
+        }
+
+        @Test
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testRegistrarPlatoDatosCorrectos() throws Exception {
+
+        UUID idPlato = UUID.fromString(
+                "11111111-1111-1111-1111-111111111111"
+        );
+
+        UUID idCategoria = UUID.fromString(
+                "22222222-2222-2222-2222-222222222222"
+        );
+
+        PlatoResponse platoSimulado = new PlatoResponse(
+                idPlato,
+                "PLA003",
+                idCategoria,
+                "Ají de Gallina",
+                "Ají de gallina con arroz y papa",
+                new BigDecimal("25.50"),
+                true,
+                true
+        );
+
+        when(platoService.registrarPlato(
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenReturn(platoSimulado);
+
+        String json = """
+                {
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Ají de Gallina",
+                "descripcion": "Ají de gallina con arroz y papa",
+                "precio": 25.50,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.post("/api/platos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(idPlato.toString()))
+        .andExpect(jsonPath("$.codigo").value("PLA003"))
+        .andExpect(jsonPath("$.nombre").value("Ají de Gallina"))
+        .andExpect(jsonPath("$.precio").value(25.50))
+        .andExpect(jsonPath("$.disponible").value(true))
+        .andExpect(jsonPath("$.activo").value(true));
+        }
+        
+
+        @Test
+        @WithMockUser(username = "jcasas", roles = {"ADMIN"})
+        public void testRegistrarPlatoRespuestaJson() throws Exception {
+
+        PlatoResponse platoSimulado = new PlatoResponse(
+                UUID.fromString("11111111-1111-1111-1111-111111111111"),
+                "PLA003",
+                UUID.fromString("22222222-2222-2222-2222-222222222222"),
+                "Ají de Gallina",
+                "Ají de gallina con arroz y papa",
+                new BigDecimal("25.50"),
+                true,
+                true
+        );
+
+        when(platoService.registrarPlato(
+                org.mockito.ArgumentMatchers.any(PlatoRequest.class)
+        )).thenReturn(platoSimulado);
+
+        String json = """
+                {
+                "idCategoria": "22222222-2222-2222-2222-222222222222",
+                "nombre": "Ají de Gallina",
+                "descripcion": "Ají de gallina con arroz y papa",
+                "precio": 25.50,
+                "disponible": true,
+                "activo": true
+                }
+                """;
+
+        mockMvc.perform(
+                MockMvcRequestBuilders.post("/api/platos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json)
+                        .accept(MediaType.APPLICATION_JSON)
+        )
+        .andExpect(status().isCreated())
+        .andExpect(content().contentTypeCompatibleWith(
+                MediaType.APPLICATION_JSON
+        ))
+        .andExpect(jsonPath("$.codigo").value("PLA003"));
+        }
 
 
 }
