@@ -1,133 +1,140 @@
 package com.utp.restacontrol.service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.EntityManager;
 
 import com.utp.restacontrol.dto.ClienteRequest;
 import com.utp.restacontrol.dto.ClienteResponse;
 import com.utp.restacontrol.exception.RecursoNoEncontradoException;
+import com.utp.restacontrol.model.Cliente;
+import com.utp.restacontrol.repository.ClienteRepository;
 
 @Service
 public class ClienteService {
 
-    private final List<ClienteResponse> clientes = new ArrayList<>();
+    private final ClienteRepository clienteRepository;
+    private final EntityManager entityManager;
 
+    public ClienteService(
+            ClienteRepository clienteRepository,
+            EntityManager entityManager) {
 
-    public ClienteService() {
-
-        clientes.add(
-            new ClienteResponse(
-                UUID.randomUUID(),
-                "CLI001",
-                "Juan",
-                "Perez",
-                "12345678",
-                "999999999",
-                "juan@gmail.com",
-                "Lima",
-                true
-            )
-        );
+        this.clienteRepository = clienteRepository;
+        this.entityManager = entityManager;
     }
 
+    private ClienteResponse convertirRespuesta(Cliente cliente) {
+
+        return new ClienteResponse(
+                cliente.getId(),
+                cliente.getCodigo(),
+                cliente.getNombres(),
+                cliente.getApellidos(),
+                cliente.getDocumento(),
+                cliente.getTelefono(),
+                cliente.getEmail(),
+                cliente.getDireccion(),
+                cliente.getActivo()
+        );
+    }
 
     public List<ClienteResponse> listarClientes() {
 
-        return clientes;
+        return clienteRepository.findAll()
+                .stream()
+                .map(this::convertirRespuesta)
+                .toList();
     }
-
 
     public ClienteResponse buscarClientePorId(UUID id) {
 
-        return clientes.stream()
-                .filter(cliente -> cliente.id().equals(id))
-                .findFirst()
+        Cliente cliente = clienteRepository.findById(id)
                 .orElseThrow(() ->
-                    new RecursoNoEncontradoException(
-                        "Cliente no encontrado"
-                    )
+                        new RecursoNoEncontradoException(
+                                "Cliente no encontrado"
+                        )
                 );
-    }
 
+        return convertirRespuesta(cliente);
+    }
 
     public ClienteResponse buscarPorCodigo(String codigo) {
 
-        return clientes.stream()
-                .filter(cliente ->
-                    cliente.codigo().equalsIgnoreCase(codigo))
-                .findFirst()
+        Cliente cliente = clienteRepository
+                .findByCodigoIgnoreCase(codigo)
                 .orElseThrow(() ->
-                    new RecursoNoEncontradoException(
-                        "Cliente no encontrado con código: " + codigo
-                    )
+                        new RecursoNoEncontradoException(
+                                "Cliente no encontrado con código: " + codigo
+                        )
                 );
+
+        return convertirRespuesta(cliente);
     }
 
-
+    @Transactional
     public ClienteResponse registrarCliente(
             ClienteRequest request) {
 
+        Cliente cliente = new Cliente();
 
-        ClienteResponse cliente = new ClienteResponse(
-                UUID.randomUUID(),
-                request.codigo(),
-                request.nombres(),
-                request.apellidos(),
-                request.documento(),
-                request.telefono(),
-                request.email(),
-                request.direccion(),
-                true
-        );
+        cliente.setNombres(request.nombres());
+        cliente.setApellidos(request.apellidos());
+        cliente.setDocumento(request.documento());
+        cliente.setTelefono(request.telefono());
+        cliente.setEmail(request.email());
+        cliente.setDireccion(request.direccion());
+        cliente.setActivo(true);
 
+        Cliente guardado =
+                clienteRepository.saveAndFlush(cliente);
 
-        clientes.add(cliente);
+        entityManager.refresh(guardado);
 
-        return cliente;
+        return convertirRespuesta(guardado);
     }
 
-
+    @Transactional
     public ClienteResponse actualizarCliente(
             UUID id,
             ClienteRequest request) {
 
-
-        ClienteResponse actual =
-                buscarClientePorId(id);
-
-
-        int posicion = clientes.indexOf(actual);
-
-
-        ClienteResponse actualizado =
-                new ClienteResponse(
-                    id,
-                    request.codigo(),
-                    request.nombres(),
-                    request.apellidos(),
-                    request.documento(),
-                    request.telefono(),
-                    request.email(),
-                    request.direccion(),
-                    true
+        Cliente cliente = clienteRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Cliente no encontrado"
+                        )
                 );
 
+        cliente.setNombres(request.nombres());
+        cliente.setApellidos(request.apellidos());
+        cliente.setDocumento(request.documento());
+        cliente.setTelefono(request.telefono());
+        cliente.setEmail(request.email());
+        cliente.setDireccion(request.direccion());
 
-        clientes.set(posicion, actualizado);
+        Cliente actualizado =
+                clienteRepository.saveAndFlush(cliente);
 
-        return actualizado;
+        entityManager.refresh(actualizado);
+
+        return convertirRespuesta(actualizado);
     }
 
-
+    @Transactional
     public void eliminarCliente(UUID id) {
 
-        ClienteResponse cliente =
-                buscarClientePorId(id);
+        Cliente cliente = clienteRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Cliente no encontrado"
+                        )
+                );
 
-        clientes.remove(cliente);
+        clienteRepository.delete(cliente);
     }
 }
-

@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,14 +35,14 @@ public class ClienteController {
 
     @GetMapping("/{id}")
     public ClienteResponse buscarClientePorId(
-            @PathVariable("id") UUID id) {
+            @PathVariable UUID id) {
 
         return clienteService.buscarClientePorId(id);
     }
 
     @GetMapping("/codigo/{codigo}")
     public ClienteResponse buscarClientePorCodigo(
-            @PathVariable("codigo") String codigo) {
+            @PathVariable String codigo) {
 
         return clienteService.buscarPorCodigo(codigo);
     }
@@ -60,20 +61,20 @@ public class ClienteController {
 
     @PutMapping("/{id}")
     public ClienteResponse actualizarCliente(
-            @PathVariable("id") UUID id,
+            @PathVariable UUID id,
             @RequestBody ClienteRequest request) {
 
-        return clienteService.actualizarCliente(id, request);
+        return clienteService
+                .actualizarCliente(id, request);
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> eliminarCliente(
-            @PathVariable("id") UUID id) {
+            @PathVariable UUID id) {
 
         clienteService.eliminarCliente(id);
 
         return ResponseEntity.noContent().build();
     }
 }
-
 
