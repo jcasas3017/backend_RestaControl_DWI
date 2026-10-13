@@ -6,114 +6,164 @@ import com.utp.restacontrol.exception.RecursoNoEncontradoException;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.utp.restacontrol.model.Rol;
+import com.utp.restacontrol.model.Usuario;
+import com.utp.restacontrol.repository.UsuarioRepository;
+import com.utp.restacontrol.repository.RolRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+
 @Service
 public class UsuarioService {
 
-    private final List<UsuarioResponse> usuarios = new ArrayList<>();
 
+    private final UsuarioRepository usuarioRepository;
+        private final RolRepository rolRepository;
+        private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService() {
+        public UsuarioService(
+                UsuarioRepository usuarioRepository,
+                RolRepository rolRepository,
+                PasswordEncoder passwordEncoder) {
 
-        usuarios.add(
-                new UsuarioResponse(
-                        UUID.randomUUID(),
-                        "USR001",
-                        "Juan",
-                        "Perez Garcia",
-                        "jperez",
-                        "123456",
-                        "ADMIN",
-                        true,
-                        LocalDate.now(),
-                        LocalDate.now()
-                )
-        );
+        this.usuarioRepository = usuarioRepository;
+        this.rolRepository = rolRepository;
+        this.passwordEncoder = passwordEncoder;
+        }
 
-        usuarios.add(
-                new UsuarioResponse(
-                        UUID.randomUUID(),
-                        "USR002",
-                        "Maria",
-                        "Lopez Torres",
-                        "mlopez",
-                        "123456",
-                        "MESERO",
-                        true,
-                        LocalDate.now(),
-                        LocalDate.now()
-                )
-        );
-    }
-    public List<UsuarioResponse> listarUsuarios() {
-        return usuarios;
-    }
+        public List<UsuarioResponse> listarUsuarios() {
+        return usuarioRepository.findAll()
+                .stream()
+                .map(this::convertirAResponse)
+                .toList();
+        }
 
-    public UsuarioResponse buscarUsuarioPorId(UUID id) {
-        return usuarios.stream()
-                .filter(usuario -> usuario.id().equals(id))
-                .findFirst()
+        public UsuarioResponse buscarUsuarioPorId(UUID id) {
+                Usuario usuario = usuarioRepository.findById(id)
+                        .orElseThrow(() ->
+                                new RecursoNoEncontradoException(
+                                        "Usuario no encontrado"
+                                )
+                        );
+
+                return convertirAResponse(usuario);
+        }
+
+        public UsuarioResponse buscarPorCodigo(String codigo) {
+                Usuario usuario = usuarioRepository.findByCodigoIgnoreCase(codigo)
+                        .orElseThrow(() ->
+                                new RecursoNoEncontradoException(
+                                        "Usuario no encontrado"
+                                )
+                        );
+
+                return convertirAResponse(usuario);
+        }
+
+        public UsuarioResponse registrarUsuario(UsuarioRequest request) {
+
+                Rol rol = rolRepository.findByNombre(request.rol())
+                        .orElseThrow(() ->
+                                new RecursoNoEncontradoException(
+                                        "Rol no encontrado: " + request.rol()
+                                )
+                        );
+
+                Usuario usuario = new Usuario();
+
+                usuario.setCodigo(request.codigo());
+                usuario.setNombres(request.nombres());
+                usuario.setApellidos(request.apellidos());
+                usuario.setUsername(request.username());
+
+                // Cifrar la contraseña antes de guardarla
+                usuario.setPassword(
+                        passwordEncoder.encode(request.password())
+                );
+
+                usuario.setRol(rol.getNombre());
+                usuario.setActivo(request.activo());
+
+                LocalDateTime ahora = LocalDateTime.now();
+
+                usuario.setFechaCreacion(ahora);
+                usuario.setFechaActualizacion(ahora);
+
+                // Relación ManyToMany utilizada por Spring Security
+                usuario.getRoles().add(rol);
+
+                Usuario guardado = usuarioRepository.save(usuario);
+
+                return convertirAResponse(guardado);
+        }
+
+        public UsuarioResponse actualizarUsuario(
+                UUID id,
+                UsuarioRequest request) {
+
+        Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() ->
-                        new RecursoNoEncontradoException("Usuario no encontrado"));
-    }
+                        new RecursoNoEncontradoException(
+                                "Usuario no encontrado"
+                        )
+                );
 
-    public UsuarioResponse buscarPorCodigo(String codigo) {
-        return usuarios.stream()
-                .filter(usuario -> usuario.codigo().equalsIgnoreCase(codigo))
-                .findFirst()
+        Rol rol = rolRepository.findByNombre(request.rol())
                 .orElseThrow(() ->
-                        new RecursoNoEncontradoException("Usuario no encontrado"));
-    }
+                        new RecursoNoEncontradoException(
+                                "Rol no encontrado: " + request.rol()
+                        )
+                );
 
-    public UsuarioResponse registrarUsuario(UsuarioRequest request) {
+        usuario.setCodigo(request.codigo());
+        usuario.setNombres(request.nombres());
+        usuario.setApellidos(request.apellidos());
+        usuario.setUsername(request.username());
+        usuario.setActivo(request.activo());
+        usuario.setRol(rol.getNombre());
 
-        UUID id = UUID.randomUUID();
-        LocalDate ahora = LocalDate.now();
+        // Solo actualizar la contraseña si se proporciona una nueva
+        if (request.password() != null
+                && !request.password().isBlank()) {
 
-        UsuarioResponse usuario = new UsuarioResponse(
-                id,
-                request.codigo(),
-                request.nombres(),
-                request.apellidos(),
-                request.username(),
-                request.password(),
-                request.rol(),
-                request.activo(),
-                ahora,
-                ahora
+                usuario.setPassword(
+                        passwordEncoder.encode(request.password())
+                );
+        }
+
+        // Actualizar los roles utilizados por JWT
+        usuario.getRoles().clear();
+        usuario.getRoles().add(rol);
+
+        // Conservar fechaCreacion y actualizar solo esta fecha
+        usuario.setFechaActualizacion(LocalDateTime.now());
+
+        Usuario actualizado = usuarioRepository.save(usuario);
+
+        return convertirAResponse(actualizado);
+        }
+
+    private UsuarioResponse convertirAResponse(Usuario usuario) {
+        return new UsuarioResponse(
+                usuario.getId(),
+                usuario.getCodigo(),
+                usuario.getNombres(),
+                usuario.getApellidos(),
+                usuario.getUsername(),
+                usuario.getRol(),
+                usuario.getActivo(),
+                usuario.getFechaCreacion() != null
+                        ? usuario.getFechaCreacion().toLocalDate()
+                        : null,
+                usuario.getFechaActualizacion() != null
+                        ? usuario.getFechaActualizacion().toLocalDate()
+                        : null
         );
+        }
 
-        usuarios.add(usuario);
-
-        return usuario;
-    }
-
-    public UsuarioResponse actualizarUsuario(
-            UUID id,
-            UsuarioRequest request) {
-
-        UsuarioResponse actual = buscarUsuarioPorId(id);
-
-        int posicion = usuarios.indexOf(actual);
-
-        UsuarioResponse actualizado = new UsuarioResponse(
-                id,
-                request.codigo(),
-                request.nombres(),
-                request.apellidos(),
-                request.username(),
-                request.password(),
-                request.rol(),
-                request.activo(),
-                actual.fechaCreacion(),
-                LocalDate.now()
-        );
-
-        usuarios.set(posicion, actualizado);
-
-        return actualizado;
-    }
 }

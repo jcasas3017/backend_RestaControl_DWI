@@ -9,7 +9,6 @@ public record UsuarioResponse(
         String nombres,
         String apellidos,
         String username,
-        String password,
         String rol,
         Boolean activo,
         LocalDate fechaCreacion,
