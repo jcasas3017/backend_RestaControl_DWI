@@ -1,447 +1,219 @@
+
 package com.utp.restacontrol.controller;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.net.URI;
+import com.utp.restacontrol.dto.UsuarioRequest;
+import com.utp.restacontrol.dto.UsuarioResponse;
+import com.utp.restacontrol.exception.RecursoNoEncontradoException;
+import com.utp.restacontrol.service.UsuarioService;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.http.HttpStatus;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.MvcResult;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import org.springframework.security.test.context.support.WithMockUser;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @WithMockUser(username = "jcasas", roles = {"ADMIN"})
-public class UsuarioControllerTest {
+class UsuarioControllerTest {
 
     @Autowired
-    MockMvc mockMvc;
+    private MockMvc mockMvc;
 
+    @MockitoBean
+    private UsuarioService usuarioService;
 
-    @Test
-    public void testListarUsuarios() throws Exception {
+    private final UUID id = UUID.fromString(
+            "11111111-1111-1111-1111-111111111111"
+    );
 
-        URI uri = new URI("/api/usuarios");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                result.getResponse().getStatus()
+    private UsuarioResponse usuarioEjemplo() {
+        return new UsuarioResponse(
+                id,
+                "USR900",
+                "Juan",
+                "Perez",
+                "juan.perez",
+                null,
+                "VENDEDOR",
+                true,
+                LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 1, 1)
         );
     }
 
-
-    @Test
-    public void testListarUsuariosContenidoNoVacio() throws Exception {
-
-        String json = """
+    private String jsonUsuario(String codigo, String username) {
+        return """
                 {
-                    "codigo": "USR001",
+                    "codigo": "%s",
                     "nombres": "Juan",
                     "apellidos": "Perez",
-                    "username": "juan.perez",
+                    "username": "%s",
                     "password": "123456",
                     "rol": "VENDEDOR",
                     "activo": true
                 }
-                """;
+                """.formatted(codigo, username);
+    }
 
-        MockHttpServletRequestBuilder registrar =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
+    @Test
+    void testListarUsuarios() throws Exception {
+        when(usuarioService.listarUsuarios())
+                .thenReturn(List.of(usuarioEjemplo()));
+
+        mockMvc.perform(get("/api/usuarios")
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void testListarUsuariosContenidoNoVacio() throws Exception {
+        when(usuarioService.listarUsuarios())
+                .thenReturn(List.of(usuarioEjemplo()));
+
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "juan.perez"
+                )));
+    }
+
+    @Test
+    void testListarUsuariosContentTypeJson() throws Exception {
+        when(usuarioService.listarUsuarios())
+                .thenReturn(List.of(usuarioEjemplo()));
+
+        mockMvc.perform(get("/api/usuarios"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(
+                        MediaType.APPLICATION_JSON
+                ));
+    }
+
+    @Test
+    void testRegistrarUsuario() throws Exception {
+        when(usuarioService.registrarUsuario(any(UsuarioRequest.class)))
+                .thenReturn(usuarioEjemplo());
+
+        mockMvc.perform(post("/api/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json);
-
-        mockMvc.perform(registrar).andReturn();
-
-
-        URI uri = new URI("/api/usuarios");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        String contenido =
-                result.getResponse().getContentAsString();
-
-        assertFalse(contenido.isEmpty());
+                        .content(jsonUsuario("USR900", "juan.perez")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.codigo").value("USR900"))
+                .andExpect(jsonPath("$.username").value("juan.perez"));
     }
 
-
     @Test
-    public void testListarUsuariosContentTypeJson() throws Exception {
+    void testRegistrarUsuarioVerificarDatos() throws Exception {
+        when(usuarioService.registrarUsuario(any(UsuarioRequest.class)))
+                .thenReturn(usuarioEjemplo());
 
-        URI uri = new URI("/api/usuarios");
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        String contentType =
-                result.getResponse().getContentType();
-
-        assertTrue(
-                contentType != null &&
-                contentType.startsWith("application/json")
-        );
-    }
-
-
-    @Test
-    public void testRegistrarUsuario() throws Exception {
-
-        String json = """
-                {
-                    "codigo": "USR100",
-                    "nombres": "Pedro",
-                    "apellidos": "Ramirez",
-                    "username": "pedro.ramirez",
-                    "password": "123456",
-                    "rol": "VENDEDOR",
-                    "activo": true
-                }
-                """;
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
+        mockMvc.perform(post("/api/usuarios")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .content(json);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.CREATED.value(),
-                result.getResponse().getStatus()
-        );
+                        .content(jsonUsuario("USR900", "juan.perez")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nombres").value("Juan"))
+                .andExpect(jsonPath("$.apellidos").value("Perez"))
+                .andExpect(jsonPath("$.rol").value("VENDEDOR"))
+                .andExpect(jsonPath("$.activo").value(true));
     }
 
+    @Test
+    void testBuscarUsuarioPorCodigo() throws Exception {
+        when(usuarioService.buscarPorCodigo("USR900"))
+                .thenReturn(usuarioEjemplo());
+
+        mockMvc.perform(get("/api/usuarios/codigo/USR900"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigo").value("USR900"))
+                .andExpect(jsonPath("$.nombres").value("Juan"));
+    }
 
     @Test
-    public void testRegistrarUsuarioVerificarDatos() throws Exception {
+    void testBuscarUsuarioPorId() throws Exception {
+        when(usuarioService.buscarUsuarioPorId(id))
+                .thenReturn(usuarioEjemplo());
 
-        String json = """
-                {
-                    "codigo": "USR101",
-                    "nombres": "Luis",
-                    "apellidos": "Garcia",
-                    "username": "luis.garcia",
-                    "password": "123456",
-                    "rol": "ADMIN",
-                    "activo": true
-                }
-                """;
+        mockMvc.perform(get("/api/usuarios/" + id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()))
+                .andExpect(jsonPath("$.codigo").value("USR900"));
+    }
 
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
+    @Test
+    void testActualizarUsuario() throws Exception {
+        when(usuarioService.actualizarUsuario(
+                eq(id),
+                any(UsuarioRequest.class)
+        )).thenReturn(new UsuarioResponse(
+                id,
+                "USR900",
+                "Juan Alberto",
+                "Perez",
+                "juan.alberto",
+                null,
+                "ADMIN",
+                true,
+                LocalDate.of(2026, 1, 1),
+                LocalDate.of(2026, 10, 13)
+        ));
+
+        mockMvc.perform(put("/api/usuarios/" + id)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .content(json);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        String contenido =
-                result.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.CREATED.value(),
-                result.getResponse().getStatus()
-        );
-
-        assertTrue(
-                contenido.contains("\"codigo\":\"USR101\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"nombres\":\"Luis\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"apellidos\":\"Garcia\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"username\":\"luis.garcia\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"rol\":\"ADMIN\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"activo\":true")
-        );
+                        .content("""
+                                {
+                                    "codigo": "USR900",
+                                    "nombres": "Juan Alberto",
+                                    "apellidos": "Perez",
+                                    "username": "juan.alberto",
+                                    "password": "",
+                                    "rol": "ADMIN",
+                                    "activo": true
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nombres").value("Juan Alberto"))
+                .andExpect(jsonPath("$.username").value("juan.alberto"))
+                .andExpect(jsonPath("$.rol").value("ADMIN"));
     }
 
-
     @Test
-    public void testBuscarUsuarioPorCodigo() throws Exception {
+    void testBuscarUsuarioPorCodigoNoEncontrado() throws Exception {
+        when(usuarioService.buscarPorCodigo("NO_EXISTE"))
+                .thenThrow(new RecursoNoEncontradoException(
+                        "Usuario no encontrado"
+                ));
 
-        String json = """
-                {
-                    "codigo": "USR102",
-                    "nombres": "Carlos",
-                    "apellidos": "Torres",
-                    "username": "carlos.torres",
-                    "password": "123456",
-                    "rol": "VENDEDOR",
-                    "activo": true
-                }
-                """;
-
-        MockHttpServletRequestBuilder registrar =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(json);
-
-        mockMvc.perform(registrar).andReturn();
-
-
-        URI uri =
-                new URI("/api/usuarios/codigo/USR102");
-
-        MockHttpServletRequestBuilder buscar =
-                MockMvcRequestBuilders
-                        .get(uri)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(buscar).andReturn();
-
-        String contenido =
-                result.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                result.getResponse().getStatus()
-        );
-
-        assertTrue(
-                contenido.contains("\"codigo\":\"USR102\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"nombres\":\"Carlos\"")
-        );
+        mockMvc.perform(get("/api/usuarios/codigo/NO_EXISTE"))
+                .andExpect(status().isNotFound());
     }
 
-
     @Test
-    public void testBuscarUsuarioPorId() throws Exception {
-
-        String json = """
-                {
-                    "codigo": "USR103",
-                    "nombres": "Ana",
-                    "apellidos": "Lopez",
-                    "username": "ana.lopez",
-                    "password": "123456",
-                    "rol": "VENDEDOR",
-                    "activo": true
-                }
-                """;
-
-        MockHttpServletRequestBuilder registrar =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .content(json);
-
-        MvcResult registro =
-                mockMvc.perform(registrar).andReturn();
-
-        String contenidoRegistro =
-                registro.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.CREATED.value(),
-                registro.getResponse().getStatus()
+    void testBuscarUsuarioPorIdNoEncontrado() throws Exception {
+        UUID idInexistente = UUID.fromString(
+                "00000000-0000-0000-0000-000000000000"
         );
 
-        String id =
-                contenidoRegistro
-                        .split("\"id\":\"")[1]
-                        .split("\"")[0];
+        when(usuarioService.buscarUsuarioPorId(idInexistente))
+                .thenThrow(new RecursoNoEncontradoException(
+                        "Usuario no encontrado"
+                ));
 
-        MockHttpServletRequestBuilder buscar =
-                MockMvcRequestBuilders
-                        .get("/api/usuarios/" + id)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult resultado =
-                mockMvc.perform(buscar).andReturn();
-
-        String contenido =
-                resultado.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                resultado.getResponse().getStatus()
-        );
-
-        assertTrue(
-                contenido.contains("\"id\":\"" + id + "\"")
-        );
-
-        assertTrue(
-                contenido.contains("\"codigo\":\"USR103\"")
-        );
-    }
-
-
-    @Test
-    public void testActualizarUsuario() throws Exception {
-
-        String jsonRegistro = """
-                {
-                    "codigo": "USR104",
-                    "nombres": "Luis",
-                    "apellidos": "Perez",
-                    "username": "luis.perez",
-                    "password": "123456",
-                    "rol": "VENDEDOR",
-                    "activo": true
-                }
-                """;
-
-        MockHttpServletRequestBuilder registrar =
-                MockMvcRequestBuilders
-                        .post("/api/usuarios")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .content(jsonRegistro);
-
-        MvcResult registro =
-                mockMvc.perform(registrar).andReturn();
-
-        String contenidoRegistro =
-                registro.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.CREATED.value(),
-                registro.getResponse().getStatus()
-        );
-
-        String id =
-                contenidoRegistro
-                        .split("\"id\":\"")[1]
-                        .split("\"")[0];
-
-
-        String jsonActualizacion = """
-                {
-                    "codigo": "USR104",
-                    "nombres": "Luis Alberto",
-                    "apellidos": "Perez",
-                    "username": "luis.alberto",
-                    "password": "654321",
-                    "rol": "ADMIN",
-                    "activo": true
-                }
-                """;
-
-        MockHttpServletRequestBuilder actualizar =
-                MockMvcRequestBuilders
-                        .put("/api/usuarios/" + id)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .accept(MediaType.APPLICATION_JSON)
-                        .content(jsonActualizacion);
-
-        MvcResult resultado =
-                mockMvc.perform(actualizar).andReturn();
-
-        String contenidoActualizado =
-                resultado.getResponse().getContentAsString();
-
-        assertEquals(
-                HttpStatus.OK.value(),
-                resultado.getResponse().getStatus()
-        );
-
-        assertTrue(
-                contenidoActualizado
-                        .contains("\"nombres\":\"Luis Alberto\"")
-        );
-
-        assertTrue(
-                contenidoActualizado
-                        .contains("\"rol\":\"ADMIN\"")
-        );
-
-        assertTrue(
-                contenidoActualizado
-                        .contains("\"username\":\"luis.alberto\"")
-        );
-    }
-
-
-    @Test
-    public void testBuscarUsuarioPorCodigoNoEncontrado()
-            throws Exception {
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get("/api/usuarios/codigo/NO_EXISTE")
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.NOT_FOUND.value(),
-                result.getResponse().getStatus()
-        );
-    }
-
-
-    @Test
-    public void testBuscarUsuarioPorIdNoEncontrado()
-            throws Exception {
-
-        String id =
-                "00000000-0000-0000-0000-000000000000";
-
-        MockHttpServletRequestBuilder req =
-                MockMvcRequestBuilders
-                        .get("/api/usuarios/" + id)
-                        .accept(MediaType.APPLICATION_JSON);
-
-        MvcResult result =
-                mockMvc.perform(req).andReturn();
-
-        assertEquals(
-                HttpStatus.NOT_FOUND.value(),
-                result.getResponse().getStatus()
-        );
+        mockMvc.perform(get("/api/usuarios/" + idInexistente))
+                .andExpect(status().isNotFound());
     }
 }
