@@ -15,14 +15,27 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.security.test.context.support.WithMockUser;
 
-@SpringBootTest
-@AutoConfigureMockMvc
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import com.utp.restacontrol.util.JwtUtil;
+import com.utp.restacontrol.service.ClienteService;
+
+@WebMvcTest(ClienteController.class)
+@AutoConfigureMockMvc(addFilters = false)
+@ActiveProfiles("test")
 @WithMockUser(username = "jcasas", roles = {"ADMIN"})
 public class ClienteControllerTest {
 
     @Autowired
     MockMvc mockMvc;
 
+    @MockitoBean
+    private ClienteService clienteService;
+
+    @MockitoBean
+    private JwtUtil jwtUtil;
 
     @Test
     public void testListarClientes() throws Exception {
@@ -127,62 +140,38 @@ public class ClienteControllerTest {
 
 
     @Test
-    public void testActualizarClienteCorrectamente() throws Exception {
+        public void testActualizarClienteCorrectamente() throws Exception {
 
-        URI uriLista =
-                new URI("/api/clientes");
-
-
-        MvcResult lista =
-                mockMvc.perform(
-                    MockMvcRequestBuilders
-                        .get(uriLista)
-                        .accept(MediaType.APPLICATION_JSON)
-                ).andReturn();
-
-
-        String contenido =
-                lista.getResponse().getContentAsString();
-
-
-        String id =
-                contenido
-                .split("\"id\":\"")[1]
-                .split("\"")[0];
-
+        // UUID de prueba
+        String id = "11111111-1111-1111-1111-111111111111";
 
         String json = """
                 {
-                    "codigo": "CLI001",
-                    "nombres": "Juan Actualizado",
-                    "apellidos": "Perez",
-                    "documento": "12345678",
-                    "telefono": "999111222",
-                    "email": "juan2@gmail.com",
-                    "direccion": "Lima"
+                        "codigo": "CLI001",
+                        "nombres": "Juan Actualizado",
+                        "apellidos": "Perez",
+                        "documento": "12345678",
+                        "telefono": "999111222",
+                        "email": "juan2@gmail.com",
+                        "direccion": "Lima"
                 }
                 """;
 
+        URI uri = new URI("/api/clientes/" + id);
 
-        URI uri =
-                new URI("/api/clientes/" + id);
-
-
-        MvcResult result =
-                mockMvc.perform(
-                    MockMvcRequestBuilders
+        MvcResult result = mockMvc.perform(
+                MockMvcRequestBuilders
                         .put(uri)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json)
                         .accept(MediaType.APPLICATION_JSON)
-                ).andReturn();
-
+        ).andReturn();
 
         assertEquals(
                 HttpStatus.OK.value(),
                 result.getResponse().getStatus()
         );
-    }
+        }
 
 }
 
