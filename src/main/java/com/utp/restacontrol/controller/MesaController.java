@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 import com.utp.restacontrol.dto.MesaRequest;
 import com.utp.restacontrol.dto.MesaResponse;
@@ -63,4 +64,10 @@ public class MesaController {
 
         return mesaService.actualizarMesa(id, request);
     }
+
+    @PatchMapping("/{id}/estado")
+    public MesaResponse cambiarEstadoMesa(@PathVariable UUID id) {
+        return mesaService.cambiarEstadoMesa(id);
+    }
+
 }

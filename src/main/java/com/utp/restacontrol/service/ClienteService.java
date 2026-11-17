@@ -137,4 +137,25 @@ public class ClienteService {
 
         clienteRepository.delete(cliente);
     }
+
+        @Transactional
+        public ClienteResponse cambiarEstadoCliente(UUID id) {
+
+        Cliente cliente = clienteRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Cliente no encontrado"
+                        )
+                );
+
+        // Alternar entre activo e inactivo
+        cliente.setActivo(
+                !Boolean.TRUE.equals(cliente.getActivo())
+        );
+
+        Cliente actualizado = clienteRepository.save(cliente);
+
+        return convertirRespuesta(actualizado);
+        }
+
 }

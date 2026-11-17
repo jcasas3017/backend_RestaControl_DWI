@@ -6,12 +6,15 @@ import com.utp.restacontrol.service.UsuarioService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 
 import java.util.List;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/usuarios")
+@PreAuthorize("hasRole('ADMIN')")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
@@ -54,8 +57,21 @@ public class UsuarioController {
     @PutMapping("/{id}")
     public UsuarioResponse actualizarUsuario(
             @PathVariable UUID id,
-            @RequestBody UsuarioRequest request) {
+            @RequestBody UsuarioRequest request,
+            Authentication authentication) {
 
-        return usuarioService.actualizarUsuario(id, request);
+        return usuarioService.actualizarUsuario(
+                id,
+                request,
+                authentication.getName()
+        );
+    }
+
+    @PatchMapping("/{id}/estado")
+    public UsuarioResponse cambiarEstadoUsuario(
+            @PathVariable UUID id,
+            Authentication authentication) {
+
+        return usuarioService.cambiarEstadoUsuario(id, authentication);
     }
 }

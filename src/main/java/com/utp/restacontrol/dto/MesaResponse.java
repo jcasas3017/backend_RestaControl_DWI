@@ -1,16 +1,16 @@
 package com.utp.restacontrol.dto;
-import java.time.LocalDate;
+
+import java.time.LocalDateTime;
 import java.util.UUID;
 
-public record MesaResponse (
+public record MesaResponse(
     UUID id,
     String codigo,
     Integer capacidad,
     String ubicacion,
     Boolean activa,
     String estado,
-    LocalDate fecha_creacion,
-    LocalDate fecha_actualizacion   
-){
-
+    LocalDateTime fecha_creacion,
+    LocalDateTime fecha_actualizacion
+) {
 }

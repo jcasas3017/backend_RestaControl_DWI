@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.utp.restacontrol.dto.ClienteRequest;
 import com.utp.restacontrol.dto.ClienteResponse;
 import com.utp.restacontrol.service.ClienteService;
+import org.springframework.web.bind.annotation.PatchMapping;
 
 @RestController
 @RequestMapping("/api/clientes")
@@ -76,5 +77,13 @@ public class ClienteController {
 
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/{id}/estado")
+    public ClienteResponse cambiarEstadoCliente(
+            @PathVariable UUID id) {
+
+        return clienteService.cambiarEstadoCliente(id);
+    }
+
 }
 

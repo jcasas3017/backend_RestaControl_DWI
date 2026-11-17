@@ -29,6 +29,20 @@ public class GlobalExceptionHandler {
         return construirRespuesta(HttpStatus.NOT_FOUND, ex.getMessage(), peticion);
     }
 
+
+    /** Recurso duplicado -> 409 Conflict. */
+    @ExceptionHandler(RecursoDuplicadoException.class)
+    public ResponseEntity<Map<String, Object>> manejarRecursoDuplicado(
+            RecursoDuplicadoException ex,
+            HttpServletRequest peticion) {
+
+        return construirRespuesta(
+                HttpStatus.CONFLICT,
+                ex.getMessage(),
+                peticion
+        );
+    }
+
     /** Datos de entrada invalidos -> 400 Bad Request. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, Object>> manejarArgumentoInvalido(

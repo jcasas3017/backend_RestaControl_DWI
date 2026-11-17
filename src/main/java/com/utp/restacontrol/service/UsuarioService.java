@@ -5,9 +5,7 @@ import com.utp.restacontrol.dto.UsuarioResponse;
 import com.utp.restacontrol.exception.RecursoNoEncontradoException;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -16,6 +14,8 @@ import com.utp.restacontrol.model.Usuario;
 import com.utp.restacontrol.repository.UsuarioRepository;
 import com.utp.restacontrol.repository.RolRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.core.Authentication;
+import com.utp.restacontrol.exception.RecursoDuplicadoException;
 
 
 @Service
@@ -67,6 +67,34 @@ public class UsuarioService {
 
         public UsuarioResponse registrarUsuario(UsuarioRequest request) {
 
+                 validarDatosUsuario(request);
+                
+
+                if (request.codigo() == null || request.codigo().isBlank()) {
+                throw new IllegalArgumentException("El código es obligatorio.");
+                }
+
+                if (request.username() == null || request.username().isBlank()) {
+                throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
+                }
+
+                if (request.password() == null || request.password().isBlank()) {
+                throw new IllegalArgumentException("La contraseña es obligatoria.");
+                }
+
+                if (usuarioRepository.existsByCodigoIgnoreCase(request.codigo().trim())) {
+                throw new RecursoDuplicadoException(
+                        "Ya existe un usuario con ese código."
+                );
+                }
+
+                if (usuarioRepository.existsByUsernameIgnoreCase(request.username().trim())) {
+                throw new RecursoDuplicadoException(
+                        "Ya existe un usuario con ese username."
+                );
+                }
+
+
                 Rol rol = rolRepository.findByNombre(request.rol())
                         .orElseThrow(() ->
                                 new RecursoNoEncontradoException(
@@ -76,10 +104,10 @@ public class UsuarioService {
 
                 Usuario usuario = new Usuario();
 
-                usuario.setCodigo(request.codigo());
+                usuario.setCodigo(request.codigo().trim());
                 usuario.setNombres(request.nombres());
                 usuario.setApellidos(request.apellidos());
-                usuario.setUsername(request.username());
+                usuario.setUsername(request.username().trim());
 
                 // Cifrar la contraseña antes de guardarla
                 usuario.setPassword(
@@ -104,7 +132,8 @@ public class UsuarioService {
 
         public UsuarioResponse actualizarUsuario(
                 UUID id,
-                UsuarioRequest request) {
+                UsuarioRequest request,
+                String usernameAutenticado) {
 
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() ->
@@ -112,6 +141,50 @@ public class UsuarioService {
                                 "Usuario no encontrado"
                         )
                 );
+                validarDatosUsuario(request);
+                
+                if (request.codigo() == null || request.codigo().isBlank()) {
+                throw new IllegalArgumentException("El código es obligatorio.");
+                }
+
+                if (request.username() == null || request.username().isBlank()) {
+                throw new IllegalArgumentException("El nombre de usuario es obligatorio.");
+                }
+
+                
+                if (usuarioRepository.existsByCodigoIgnoreCaseAndIdNot(
+                        request.codigo().trim(), id)) {
+
+                throw new RecursoDuplicadoException(
+                        "Ya existe otro usuario con ese código."
+                );
+                }
+
+                if (usuarioRepository.existsByUsernameIgnoreCaseAndIdNot(
+                        request.username().trim(), id)) {
+
+                throw new RecursoDuplicadoException(
+                        "Ya existe otro usuario con ese username."
+                );
+                }
+
+
+        // Impedir que el administrador inactive su propia cuenta
+        if (usuario.getUsername().equalsIgnoreCase(usernameAutenticado)
+                        && !Boolean.TRUE.equals(request.activo())) {
+
+                throw new IllegalArgumentException(
+                        "No puedes inactivar tu propia cuenta."
+                );
+        }
+
+        if (usuario.getUsername().equalsIgnoreCase(usernameAutenticado)
+                && !"ROLE_ADMIN".equals(request.rol())) {
+
+        throw new IllegalArgumentException(
+                "No puedes quitarte tu propio rol de administrador."
+        );
+        }
 
         Rol rol = rolRepository.findByNombre(request.rol())
                 .orElseThrow(() ->
@@ -120,10 +193,10 @@ public class UsuarioService {
                         )
                 );
 
-        usuario.setCodigo(request.codigo());
+        usuario.setCodigo(request.codigo().trim());
         usuario.setNombres(request.nombres());
         usuario.setApellidos(request.apellidos());
-        usuario.setUsername(request.username());
+        usuario.setUsername(request.username().trim());
         usuario.setActivo(request.activo());
         usuario.setRol(rol.getNombre());
 
@@ -148,6 +221,40 @@ public class UsuarioService {
         return convertirAResponse(actualizado);
         }
 
+    
+        private void validarDatosUsuario(UsuarioRequest request) {
+
+                if (request == null) {
+                        throw new IllegalArgumentException(
+                                "Los datos del usuario son obligatorios."
+                        );
+                }
+
+                if (request.nombres() == null || request.nombres().isBlank()) {
+                        throw new IllegalArgumentException(
+                                "Los nombres son obligatorios."
+                        );
+                }
+
+                if (request.apellidos() == null || request.apellidos().isBlank()) {
+                        throw new IllegalArgumentException(
+                                "Los apellidos son obligatorios."
+                        );
+                }
+
+                if (request.rol() == null || request.rol().isBlank()) {
+                        throw new IllegalArgumentException(
+                                "El rol es obligatorio."
+                        );
+                }
+
+                if (request.activo() == null) {
+                        throw new IllegalArgumentException(
+                                "El estado activo es obligatorio."
+                        );
+                }
+        }
+
     private UsuarioResponse convertirAResponse(Usuario usuario) {
         return new UsuarioResponse(
                 usuario.getId(),
@@ -164,6 +271,37 @@ public class UsuarioService {
                         ? usuario.getFechaActualizacion().toLocalDate()
                         : null
         );
+        }
+
+        public UsuarioResponse cambiarEstadoUsuario(
+                UUID id,
+                Authentication authentication) {
+
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() ->
+                        new RecursoNoEncontradoException(
+                                "Usuario no encontrado"
+                        )
+                );
+
+        boolean estaActivo = Boolean.TRUE.equals(usuario.getActivo());
+
+        // Evitar que el administrador inactive su propia cuenta
+        if (estaActivo
+                && authentication != null
+                && usuario.getUsername().equalsIgnoreCase(authentication.getName())) {
+
+                throw new IllegalArgumentException(
+                        "No puedes inactivar tu propia cuenta."
+                );
+        }
+
+        usuario.setActivo(!estaActivo);
+        usuario.setFechaActualizacion(LocalDateTime.now());
+
+        Usuario actualizado = usuarioRepository.save(usuario);
+
+        return convertirAResponse(actualizado);
         }
 
 }
